@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumen POS — Point of Sale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Login -->
+  <div id="view-login" class="view view-login">
+    <div class="login-card card-elevated">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">◇</span>
+        <h1 class="brand-title">Lumen POS</h1>
+        <p class="brand-tagline">Calm, fast checkout for modern retail.</p>
+      </div>
+      <form id="form-login" class="stack" novalidate>
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-login">
+          <span class="btn-label">Sign in</span>
+          <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+        </button>
+      </form>
+      <p class="hint-text">Uses the backend token endpoint <code>POST /api/auth/login/</code>. Accounts are created in Django admin.</p>
+    </div>
+  </div>
+
+  <!-- App shell -->
+  <div id="view-app" class="view view-app hidden" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark sm" aria-hidden="true">◇</span>
+        <div>
+          <div class="sidebar-title">POS</div>
+          <div class="sidebar-sub" id="sidebar-role">—</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main">
+        <button type="button" class="nav-item active" data-nav="dashboard">Dashboard</button>
+        <button type="button" class="nav-item" data-nav="checkout">Checkout</button>
+        <button type="button" class="nav-item" data-nav="products">Products</button>
+        <button type="button" class="nav-item" data-nav="customers">Customers</button>
+        <button type="button" class="nav-item" data-nav="sales">Sales</button>
+        <button type="button" class="nav-item nav-reports hidden" data-nav="reports">Reports</button>
+        <button type="button" class="nav-item nav-inventory hidden" data-nav="inventory">Inventory</button>
+        <button type="button" class="nav-item nav-team hidden" data-nav="team">Team</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <span class="user-avatar" id="user-avatar">?</span>
+          <div>
+            <div class="user-name" id="user-display-name">—</div>
+            <button type="button" class="link-btn" id="btn-logout">Sign out</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="main-header">
+        <h2 class="page-title" id="page-title">Dashboard</h2>
+        <p class="page-desc" id="page-desc">Overview of today and quick alerts.</p>
+      </header>
+
+      <!-- Dashboard -->
+      <section id="panel-dashboard" class="panel" data-panel="dashboard">
+        <div class="grid-stats">
+          <article class="stat-card">
+            <div class="stat-label">Sales today</div>
+            <div class="stat-value" id="dash-sale-count">—</div>
+            <div class="stat-hint" id="dash-date-label"></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Revenue (subtotal)</div>
+            <div class="stat-value" id="dash-revenue">—</div>
+          </article>
+          <article class="stat-card stat-warn">
+            <div class="stat-label">Low-stock SKUs</div>
+            <div class="stat-value" id="dash-low-stock">—</div>
+          </article>
+        </div>
+        <div class="dashboard-row">
+          <div class="card card-elevated pad">
+            <h3 class="card-title">Quick actions</h3>
+            <div class="quick-actions">
+              <button type="button" class="btn btn-secondary" id="dash-go-checkout">Open checkout</button>
+              <button type="button" class="btn btn-ghost" id="dash-go-products">Browse products</button>
+            </div>
+          </div>
+          <div class="card card-elevated pad">
+            <h3 class="card-title">Health</h3>
+            <p class="muted" id="dash-health-msg">Loading metrics…</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Checkout -->
+      <section id="panel-checkout" class="panel hidden" data-panel="checkout" hidden>
+        <div class="checkout-grid">
+          <div class="card card-elevated pad checkout-left">
+            <h3 class="card-title">Add items</h3>
+            <form id="form-product-search" class="stack tight">
+              <div class="field">
+                <label for="search-q">Search by name</label>
+                <div class="input-row">
+                  <input id="search-q" type="search" placeholder="e.g. apple" autocomplete="off" />
+                  <button type="submit" class="btn btn-secondary">Search</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="search-barcode">Or barcode</label>
+                <div class="input-row">
+                  <input id="search-barcode" type="text" inputmode="numeric" placeholder="Scan or type" autocomplete="off" />
+                  <button type="button" class="btn btn-ghost" id="btn-barcode-search">Lookup</button>
+                </div>
+              </div>
+            </form>
+            <div id="search-results" class="search-results" role="list"></div>
+          </div>
+
+          <div class="card card-elevated pad checkout-right">
+            <h3 class="card-title">Cart</h3>
+            <div id="cart-empty" class="empty-state">No items yet. Search and add products.</div>
+            <ul id="cart-list" class="cart-list hidden" hidden></ul>
+            <form id="form-checkout" class="stack checkout-form hidden" hidden novalidate>
+              <div class="field">
+                <label for="checkout-customer">Customer <span class="optional">(optional)</span></label>
+                <select id="checkout-customer">
+                  <option value="">Walk-in</option>
+                </select>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="checkout-discount">Discount</label>
+                  <input id="checkout-discount" type="number" min="0" step="0.01" value="0" />
+                </div>
+                <div class="field">
+                  <label for="checkout-tax">Tax</label>
+                  <input id="checkout-tax" type="number" min="0" step="0.01" value="0" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="checkout-phone">Customer phone <span class="optional">(required for mobile money)</span></label>
+                <input id="checkout-phone" type="tel" placeholder="233XXXXXXXXX or 0XXXXXXXXX" />
+              </div>
+              <div class="field">
+                <label for="checkout-payment">Payment method</label>
+                <select id="checkout-payment" required>
+                  <option value="cash">Cash</option>
+                  <option value="mobile">Mobile money</option>
+                  <option value="card">Card</option>
+                </select>
+              </div>
+              <div class="totals-block">
+                <div class="total-line"><span>Subtotal</span><span id="cart-subtotal">GHC 0.00</span></div>
+                <div class="total-line"><span>Grand total</span><strong id="cart-grand">GHC 0.00</strong></div>
+              </div>
+              <div class="field">
+                <label for="checkout-paid">Amount paid</label>
+                <input id="checkout-paid" type="number" min="0" step="0.01" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block" id="btn-checkout-submit">
+                <span class="btn-label">Complete sale</span>
+                <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-block hidden" id="btn-paystack-pay" hidden>
+                <span class="btn-label">Pay now (Mobile Money)</span>
+                <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Products -->
+      <section id="panel-products" class="panel hidden" data-panel="products" hidden>
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary nav-manager hidden" id="btn-product-new">New product</button>
+          <button type="button" class="btn btn-ghost" id="btn-products-refresh">Refresh</button>
+          <button type="button" class="btn btn-ghost" id="btn-low-stock-only">Show low stock</button>
+        </div>
+        <div class="table-wrap card card-elevated">
+          <div class="skeleton-table" id="products-skeleton">
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+          </div>
+          <table class="data-table hidden" id="products-table" hidden>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Low at</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="products-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Customers -->
+      <section id="panel-customers" class="panel hidden" data-panel="customers" hidden>
+        <div class="toolbar">
+          <form id="form-customer-search" class="inline-form">
+            <input type="search" id="customer-search" placeholder="Search name or phone…" />
+            <button type="submit" class="btn btn-secondary">Search</button>
+          </form>
+          <button type="button" class="btn btn-primary" id="btn-customer-new">Add customer</button>
+        </div>
+        <div class="table-wrap card card-elevated">
+          <div class="skeleton-table" id="customers-skeleton">
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+          </div>
+          <table class="data-table hidden" id="customers-table" hidden>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Loyalty</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customers-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Sales -->
+      <section id="panel-sales" class="panel hidden" data-panel="sales" hidden>
+        <div class="toolbar">
+          <button type="button" class="btn btn-ghost" id="btn-sales-refresh">Refresh</button>
+        </div>
+        <div class="table-wrap card card-elevated">
+          <div class="skeleton-table" id="sales-skeleton">
+            <div class="skeleton-row"></div>
+            <div class="skeleton-row"></div>
+          </div>
+          <table class="data-table hidden" id="sales-table" hidden>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>When</th>
+                <th>Cashier</th>
+                <th>Grand total</th>
+                <th>Payment</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="sales-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Reports -->
+      <section id="panel-reports" class="panel hidden" data-panel="reports" hidden>
+        <div class="toolbar">
+          <button type="button" class="btn btn-secondary" id="btn-reports-refresh">Refresh reports</button>
+          <select id="report-download-format">
+            <option value="csv">CSV</option>
+            <option value="pdf">PDF</option>
+          </select>
+          <button type="button" class="btn btn-ghost" id="btn-download-report">Download report</button>
+        </div>
+        <div class="reports-summary-grid">
+          <article class="stat-card">
+            <div class="stat-label">Total sales (all time)</div>
+            <div class="stat-value" id="report-total-sales">0</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Daily revenue</div>
+            <div class="stat-value" id="report-daily-revenue">GHC 0.00</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Weekly revenue</div>
+            <div class="stat-value" id="report-weekly-revenue">GHC 0.00</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-label">Monthly revenue</div>
+            <div class="stat-value" id="report-monthly-revenue">GHC 0.00</div>
+          </article>
+        </div>
+        <div class="reports-grid">
+          <div class="card card-elevated pad">
+            <h3 class="card-title">Revenue trend</h3>
+            <p class="muted">Daily, weekly and monthly comparison</p>
+            <div id="reports-chart" class="reports-chart"></div>
+          </div>
+          <div class="card card-elevated pad">
+            <h3 class="card-title">Top products</h3>
+            <p class="muted">Best-selling products by quantity</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Units sold</th>
+                  </tr>
+                </thead>
+                <tbody id="report-top-products-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div id="reports-fallback" class="empty-state hidden" hidden>Report data could not be loaded. Please try again.</div>
+      </section>
+
+      <!-- Inventory -->
+      <section id="panel-inventory" class="panel hidden" data-panel="inventory" hidden>
+        <div class="inventory-split">
+          <div class="card card-elevated pad">
+            <h3 class="card-title">Adjust stock</h3>
+            <form id="form-inventory-adjust" class="stack" novalidate>
+              <div class="field">
+                <label for="adj-product">Product ID</label>
+                <input id="adj-product" type="number" min="1" step="1" required />
+              </div>
+              <div class="field">
+                <label for="adj-change">Change (+ restock, − sale correction)</label>
+                <input id="adj-change" type="number" step="1" required />
+              </div>
+              <div class="field">
+                <label for="adj-reason">Reason</label>
+                <select id="adj-reason">
+                  <option value="restock">Restock</option>
+                  <option value="adjustment">Manual fix</option>
+                  <option value="return">Return</option>
+                  <option value="sale">Sale</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="adj-note">Note</label>
+                <textarea id="adj-note" rows="2" placeholder="Optional context"></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <span class="btn-label">Apply adjustment</span>
+                <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+              </button>
+            </form>
+          </div>
+          <div class="card card-elevated pad flex-1">
+            <div class="toolbar tight-bar">
+              <h3 class="card-title">Recent logs</h3>
+              <button type="button" class="btn btn-ghost" id="btn-inventory-refresh">Refresh</button>
+            </div>
+            <div class="skeleton-table" id="inventory-skeleton">
+              <div class="skeleton-row"></div>
+              <div class="skeleton-row"></div>
+            </div>
+            <table class="data-table hidden" id="inventory-table" hidden>
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Product</th>
+                  <th>Δ</th>
+                  <th>Reason</th>
+                  <th>By</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Team (admin) -->
+      <section id="panel-team" class="panel hidden" data-panel="team" hidden>
+        <p class="muted">User accounts are managed here (admin only). Password changes are done in Django admin.</p>
+        <div class="table-wrap card card-elevated">
+          <div class="skeleton-table" id="team-skeleton">
+            <div class="skeleton-row"></div>
+          </div>
+          <table class="data-table hidden" id="team-table" hidden>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody id="team-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: product -->
+  <div id="modal-product" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-product-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card-elevated">
+      <header class="modal-head">
+        <h3 id="modal-product-title">Product</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close">×</button>
+      </header>
+      <form id="form-product" class="stack">
+        <input type="hidden" id="product-id" />
+        <div class="field">
+          <label for="product-name">Name</label>
+          <input id="product-name" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="product-price">Price</label>
+            <input id="product-price" type="number" min="0" step="0.01" required />
+          </div>
+          <div class="field">
+            <label for="product-stock">Stock qty</label>
+            <input id="product-stock" type="number" min="0" step="1" required />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="product-category">Category</label>
+            <input id="product-category" />
+          </div>
+          <div class="field">
+            <label for="product-barcode">Barcode</label>
+            <input id="product-barcode" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="product-low">Low stock alert at</label>
+            <input id="product-low" type="number" min="0" step="1" value="5" />
+          </div>
+          <div class="field">
+            <label for="product-supplier">Supplier</label>
+            <input id="product-supplier" />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <span class="btn-label">Save</span>
+            <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: customer -->
+  <div id="modal-customer" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-customer-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card-elevated">
+      <header class="modal-head">
+        <h3 id="modal-customer-title">Customer</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close">×</button>
+      </header>
+      <form id="form-customer" class="stack">
+        <input type="hidden" id="customer-id" />
+        <div class="field">
+          <label for="customer-name">Name</label>
+          <input id="customer-name" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="customer-phone">Phone</label>
+            <input id="customer-phone" type="tel" />
+          </div>
+          <div class="field">
+            <label for="customer-email">Email</label>
+            <input id="customer-email" type="email" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="customer-address">Address</label>
+          <textarea id="customer-address" rows="2"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <span class="btn-label">Save</span>
+            <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: sale detail -->
+  <div id="modal-sale" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-sale-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card-elevated modal-wide">
+      <header class="modal-head">
+        <h3 id="modal-sale-title">Sale detail</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close">×</button>
+      </header>
+      <div id="sale-detail-body" class="sale-detail"></div>
+    </div>
+  </div>
+
+  <!-- Modal: product checkout -->
+  <div id="modal-product-checkout" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-product-checkout-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card card-elevated checkout-modal-card">
+      <header class="modal-head">
+        <h3 id="modal-product-checkout-title">Product checkout</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close">×</button>
+      </header>
+      <form id="form-product-checkout" class="stack" novalidate>
+        <input type="hidden" id="product-checkout-id" />
+        <div class="checkout-product-summary">
+          <div>
+            <p class="summary-label">Product</p>
+            <p class="summary-value" id="product-checkout-name">—</p>
+          </div>
+          <div>
+            <p class="summary-label">Unit price</p>
+            <p class="summary-value" id="product-checkout-price">GHC 0.00</p>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="product-checkout-quantity">Quantity</label>
+            <input id="product-checkout-quantity" type="number" min="1" step="1" value="1" required />
+          </div>
+          <div class="field">
+            <label for="product-checkout-phone">Customer phone (Ghana)</label>
+            <input id="product-checkout-phone" type="tel" placeholder="233XXXXXXXXX" required />
+          </div>
+        </div>
+        <div class="checkout-total-row">
+          <span>Total amount</span>
+          <strong id="product-checkout-total">GHC 0.00</strong>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-product-checkout-pay">
+          <span class="btn-label">Proceed to Pay</span>
+          <span class="btn-spinner spinner" hidden aria-hidden="true"></span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-block hidden" id="btn-product-receipt-download" hidden>
+          Download Receipt
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
